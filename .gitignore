@@ -1,0 +1,31 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.nbc
+*.nbi
+.venv/
+venv/
+
+# Generated analysis outputs
+results/D1_YJMob100K/
+results/D2_VehicleStaySeq/
+results/D3_Foursquare/
+results/merged/
+results/example-*/
+results/intermediate/
+results/tables/
+results/logs/
+results/figures/
+results/multiscale_examples/
+logs/
+
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Isolated validation runs
+results/phase1_audit/

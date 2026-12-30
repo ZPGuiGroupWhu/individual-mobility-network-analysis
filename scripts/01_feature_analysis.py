@@ -1,4 +1,4 @@
-"""Run topological feature extraction from public IMN graph files."""
+"""Extract and process individual features, then summarize their dispersion."""
 
 from __future__ import annotations
 
@@ -7,48 +7,48 @@ import argparse
 from _common import (
     add_common_args,
     dataset_graph_dir,
-    dataset_intermediate_dir,
+    RESULTS_ROOT,
     dataset_location_sequence_dir,
+    expected_user_ids,
     selected_datasets,
 )
-from paper_analysis.features.spatial_features import calculate_features
-from paper_analysis.features.topological_features import basic_stats
+from src.features.compare_dispersion import process_datasets
+from src.features.process_feature_data import process_spatial_features, process_topology_features
+from src.features.spatial_features import calculate_spatial_features
+from src.features.topological_features import calculate_topological_features
 
 
 def main() -> None:
-    """Compute topological features for selected public datasets."""
+    """Compute topological and spatial features for selected public datasets."""
     parser = add_common_args(argparse.ArgumentParser())
     args = parser.parse_args()
 
-    for dataset in selected_datasets(args.dataset):
+    datasets = selected_datasets(args.dataset)
+    for dataset in datasets:
         graph_dir = dataset_graph_dir(dataset)
-        output_dir = dataset_intermediate_dir(dataset) / "topological_features"
-        if not graph_dir.exists():
-            raise FileNotFoundError(f"Missing graph directory: {graph_dir}")
-        print(f"Running topological features for {dataset}")
-        basic_stats(str(graph_dir), str(output_dir), num_processes=1)
-
+        output_dir = RESULTS_ROOT / dataset / "01_feature_analysis"
         loc_seq_dir = dataset_location_sequence_dir(dataset)
-        if not loc_seq_dir.exists():
-            log_path = dataset_intermediate_dir(dataset) / "spatial_features_skipped.txt"
-            log_path.write_text(
-                "Spatial features require L_*.csv location-sequence files. "
-                "The public example workflow starts from IMN/G_*.json, so this step is skipped.\n",
-                encoding="utf-8",
-            )
-            print(f"Skipped spatial features for {dataset}; see {log_path}")
-            continue
+        expected = expected_user_ids(dataset)
+        print(f"Computing topological and spatial features for {dataset}")
 
-        spatial_dir = dataset_intermediate_dir(dataset) / "spatial_features"
         distance_metric = "euclidean" if dataset == "D1_YJMob100K" else "haversine"
-        print(f"Running spatial features for {dataset}")
-        calculate_features(
+        calculate_spatial_features(
             LOCATION_SEQUENCE_DIR=str(loc_seq_dir),
             GRAPH_DIR=str(graph_dir),
-            FEATURES_DIR=str(spatial_dir),
+            FEATURES_DIR=str(output_dir),
             distance_metric=distance_metric,
             num_processes=1,
         )
+        calculate_topological_features(str(graph_dir), str(output_dir), num_processes=1)
+
+        spatial = process_spatial_features(output_dir)
+        topology = process_topology_features(output_dir, 0.05)
+        for table in (spatial, topology):
+            if len(table) != len(expected) or set(table.user_id.astype(str)) != expected:
+                raise ValueError(f"Incomplete or duplicate feature rows: {dataset}")
+
+    # Pool individuals only after all selected datasets have been processed.
+    process_datasets(dataset_combinations=None if args.dataset == "all" else [datasets])
 
 
 if __name__ == "__main__":

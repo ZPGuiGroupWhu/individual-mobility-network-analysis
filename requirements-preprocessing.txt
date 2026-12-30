@@ -1,0 +1,5 @@
+# Optional raw-data helpers only; see the Trackintel caveat in README.md.
+-r requirements.txt
+trackintel==1.3.1
+geopandas==0.14.2
+scikit-learn==1.5.1

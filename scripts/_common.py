@@ -3,36 +3,29 @@
 from __future__ import annotations
 
 import argparse
-import json
+import os
 import sys
 from pathlib import Path
-from typing import Any
 
 
 RELEASE_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = RELEASE_ROOT / "src"
-DEFAULT_DATASETS = ("D1_YJMob100K", "D3_FourSuqare")
+RESULTS_ROOT = Path(os.environ.get("IMN_RESULTS_DIR", RELEASE_ROOT / "results")).resolve()
 
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+
+if str(RELEASE_ROOT) not in sys.path:
+    sys.path.insert(0, str(RELEASE_ROOT))
+
+
+from src import PUBLIC_DATASETS
+from src.utils.input_pairs import paired_files
 
 
 def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """Add shared command-line arguments."""
     parser.add_argument(
-        "--config",
-        default=str(RELEASE_ROOT / "config" / "paths.example.yaml"),
-        help="Path configuration file.",
-    )
-    parser.add_argument(
-        "--analysis-config",
-        default=str(RELEASE_ROOT / "config" / "analysis.yaml"),
-        help="Analysis parameter configuration file.",
-    )
-    parser.add_argument(
         "--dataset",
         default="all",
-        choices=(*DEFAULT_DATASETS, "all"),
+        choices=(*PUBLIC_DATASETS, "all"),
         help="Dataset to process.",
     )
     return parser
@@ -41,7 +34,7 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
 def selected_datasets(dataset: str) -> list[str]:
     """Return selected public datasets."""
     if dataset == "all":
-        return list(DEFAULT_DATASETS)
+        return list(PUBLIC_DATASETS)
     return [dataset]
 
 
@@ -55,16 +48,11 @@ def dataset_location_sequence_dir(dataset: str) -> Path:
     return RELEASE_ROOT / "data" / dataset / "location_sequence"
 
 
-def dataset_intermediate_dir(dataset: str) -> Path:
-    """Return and create the intermediate output directory for a dataset."""
-    path = RELEASE_ROOT / "results" / "intermediate" / dataset
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def write_json(path: Path, payload: Any) -> None:
-    """Write JSON with stable indentation."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2, ensure_ascii=False)
-
+def expected_user_ids(dataset: str) -> set[str]:
+    """Read user IDs from the current graph and sequence pairs."""
+    pairs = paired_files(dataset_graph_dir(dataset), dataset_location_sequence_dir(dataset))
+    ids = [sequence.stem.removeprefix("L_") for _, sequence in pairs]
+    expected = set(ids)
+    if not expected or len(expected) != len(ids):
+        raise ValueError(f"Empty or duplicate input user IDs: {dataset}")
+    return expected
